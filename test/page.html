@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Test page of maplibre-gl-calm-spot</title>
+<script>
+	const five = location.search.includes('v=5');
+	const folder = `/node_modules/${five ? 'maplibre-gl-v5' : 'maplibre-gl'}/dist`;
+	document.write(`<link rel="stylesheet" href="${folder}/maplibre-gl.css">${five ? `<script src="${folder}/maplibre-gl.js"><\/script>` : ''}`);
+</script>
+<style>
+	body { margin: 0; }
+	#map { width: 800px; height: 500px; }
+	.maplibregl-calm-spot { font: 600 20px/1.2 sans-serif; }
+</style>
+<div id="map"></div>
+<script type="module">
+	import {CalmSpot} from '../src/CalmSpot.js';
+
+	const maplibregl = window.maplibregl ?? await import(`${folder}/maplibre-gl.mjs`);
+	let last = 0;
+	const alive = () => { last = performance.now(); };
+	window.start = (tiles, options = {}, style = {}) => {
+		window.places = [];
+		window.frames = 0;
+		window.map = new maplibregl.Map({
+			container: 'map', center: [0, 0], zoom: 4, attributionControl: false,
+			style: {version: 8, sources: {ground: {type: 'raster', tiles: [tiles], tileSize: 256, maxzoom: 12}}, layers: [{id: 'ground', type: 'raster', source: 'ground'}], ...style},
+			...options
+		});
+		window.map.on('render', () => { window.frames++; alive(); });
+	};
+	window.words = (content, options) => {
+		const spot = new CalmSpot(content, options);
+		spot.addEventListener('place', ({detail}) => { window.places.push(detail); alive(); });
+		return spot.addTo(window.map);
+	};
+	/** Resolves once nothing has been drawn for a while. */
+	window.rest = async () => {
+		alive();
+		const start = last;
+		while (performance.now() - last < 450) {
+			if (last - start > 20000) { throw new Error('The map does not come to rest'); }
+			await new Promise((resolve) => { setTimeout(resolve, 50); });
+		}
+	};
+	Object.assign(window, {maplibregl, CalmSpot, ready: true});
+</script>
+</html>

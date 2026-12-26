@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>maplibre-gl-calm-spot: words on a map that find a calm place</title>
+<meta name="description" content="A plugin for MapLibre GL JS. Titles and names on a map look for a calm place by themselves and take the colour that can be read there.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23143a66'/><path d='M8 13h16M8 20h10' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.css">
+<style>
+	:root { color-scheme: light dark; --page: #faf9f7; --text: #1d1c1a; --quiet: #5f5c57; --line: #dedad3; --chosen: #1d1c1a; --on-chosen: #fff; }
+	@media (prefers-color-scheme: dark) { :root { --page: #131316; --text: #f1efec; --quiet: #a9a6a1; --line: #34343a; --chosen: #f1efec; --on-chosen: #131316; } }
+	* { box-sizing: border-box; }
+	body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.6 system-ui, sans-serif; }
+	main { max-width: 1120px; margin: 0 auto; padding: 40px 20px 64px; }
+	h1 { margin: 0 0 4px; font-size: 26px; line-height: 1.25; letter-spacing: -.01em; }
+	p { margin: 0; color: var(--quiet); }
+	#map { height: min(62vh, 620px); min-height: 360px; margin: 24px 0 16px; border-radius: 12px; overflow: hidden; background: #e3e9ef; }
+	.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+	button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: none; color: inherit; font: inherit; cursor: pointer; }
+	button[aria-pressed=true] { background: var(--chosen); border-color: var(--chosen); color: var(--on-chosen); }
+	button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+	#facts { margin-left: auto; font-size: 13px; }
+	pre { margin: 24px 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; font: 13px/1.6 ui-monospace, monospace; }
+	footer { font-size: 13px; color: var(--quiet); }
+	footer a, header a { color: inherit; text-underline-offset: 3px; }
+	.maplibregl-ctrl-attrib a { text-decoration: underline; }
+	.maplibregl-popup-content { color: #1d1c1a; }
+	.maplibregl-ctrl-attrib { color: #1d1c1a; }
+	.maplibregl-calm-spot { font: 600 21px/1.25 system-ui, sans-serif; }
+	.maplibregl-calm-spot small { display: block; font: 400 13px/1.45 system-ui, sans-serif; }
+	.maplibregl-calm-spot.name { font: italic 500 15px/1.2 Georgia, serif; letter-spacing: .04em; }
+	@media (max-width: 640px) { main { padding-top: 24px; } #facts { margin-left: 0; width: 100%; } .maplibregl-calm-spot { font-size: 18px; } }
+</style>
+</head>
+<body>
+<main>
+	<header>
+		<h1>maplibre-gl-calm-spot</h1>
+		<p>Words on a map that find a calm place by themselves. Drag the map and see. <a href="https://github.com/alexadams6ix/maplibre-gl-calm-spot">Code and guide</a></p>
+	</header>
+	<div id="map"></div>
+	<div class="row">
+		<button data-show="globe" aria-pressed="true">Globe</button>
+		<button data-show="night" aria-pressed="false">Night</button>
+		<button data-show="streets" aria-pressed="false">Streets</button>
+		<button data-show="picture" aria-pressed="false">A picture</button>
+		<button id="popup">Put a popup in the way</button>
+		<p id="facts"></p>
+	</div>
+	<pre id="code" tabindex="0" aria-label="The code of this example"></pre>
+	<footer>
+		Made by the <a href="https://imagera.ai/">imagera.ai Team</a>. This page runs <span id="version"></span>.
+	</footer>
+</main>
+<script type="module">
+	import * as maplibregl from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.23.1/dist/maplibre-gl.mjs';
+	import {CalmSpot} from '../src/CalmSpot.js';
+
+	const pictures = (source, more) => ({version: 8, sources: {ground: source}, layers: [{id: 'ground', type: 'raster', source: 'ground'}], ...more});
+	const nasa = (layer, ending) => ({
+		type: 'raster', tileSize: 256, maxzoom: 8,
+		tiles: [`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${layer}/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.${ending}`],
+		attribution: 'Imagery: <a href="https://www.earthdata.nasa.gov/gibs">NASA GIBS</a>'
+	});
+	// 1280 x 720 pixels, laid out at the equator, where a degree up is as long as a degree across.
+	const corners = [[-1.28, 0.72], [1.28, 0.72], [1.28, -0.72], [-1.28, -0.72]];
+	const {clientWidth, clientHeight} = document.querySelector('#map');
+	const filling = Math.log2(Math.max(clientWidth / 2.56, clientHeight / 1.44) * 360 / 512);
+	const examples = {
+		globe: {
+			map: {style: pictures(nasa('BlueMarble_ShadedRelief_Bathymetry', 'jpeg'), {projection: {type: 'globe'}}), center: [-32, 22], zoom: 1.9},
+			title: ['The blue planet<small>Names keep to their water</small>', {position: 'left'}],
+			names: {
+				'North Atlantic': [-45, 33], 'South Atlantic': [-18, -18], 'Caribbean Sea': [-75, 15], 'Gulf of Guinea': [2, 1],
+				'Indian Ocean': [78, -14], 'Pacific Ocean': [-150, 5], 'Coral Sea': [155, -17], 'Philippine Sea': [135, 20]
+			}
+		},
+		night: {
+			map: {style: pictures(nasa('VIIRS_CityLights_2012', 'jpg')), center: [12, 43], zoom: 4.3},
+			title: ['Europe at night<small>City lights, seen from space</small>', {position: 'center'}],
+			names: {}
+		},
+		streets: {
+			map: {style: 'https://tiles.openfreemap.org/styles/liberty', center: [-73.999, 40.713], zoom: 14.4, pitch: 55, bearing: -20},
+			title: ['Lower Manhattan<small>Where the city began</small>', {position: 'top-left'}],
+			names: {}
+		},
+		picture: {
+			map: {
+				style: pictures({type: 'image', url: 'rain.jpg', coordinates: corners}),
+				center: [0, 0], zoom: filling, minZoom: filling, maxZoom: filling + 3, maxBounds: [corners[3], corners[1]], dragRotate: false, attributionControl: {compact: false, customAttribution: 'Picture made with <a href="https://imagera.ai/">Imagera</a>'}
+			},
+			title: ['Rain at midnight<small>A picture is a map too</small>', {position: 'right'}],
+			names: {}
+		}
+	};
+
+	const facts = document.querySelector('#facts');
+	const buttons = document.querySelectorAll('[data-show]');
+	let map, title;
+
+	function show(name) {
+		map?.remove();
+		const {map: options, title: [words, wish], names} = examples[name];
+		map = new maplibregl.Map({container: 'map', cooperativeGestures: true, attributionControl: {compact: false}, ...options});
+		map.addControl(new maplibregl.NavigationControl());
+		title = new CalmSpot(words, wish).addTo(map);
+		title.addEventListener('place', ({detail: {ink, contrast, sheet}}) => {
+			facts.textContent = `${ink === '#fff' ? 'White' : 'Black'} words, contrast ${contrast.toFixed(1)}, ${sheet ? `sheet ${Math.round(sheet * 100)}%` : 'no sheet'}`;
+		});
+		for (const [name, near] of Object.entries(names)) { new CalmSpot(name, {near, reach: 110, margin: 4, className: 'name'}).addTo(map); }
+		for (const button of buttons) { button.setAttribute('aria-pressed', button.dataset.show === name); }
+		document.querySelector('#code').textContent = [
+			`new CalmSpot('${words.replace(/<small>.*/, '')}', {position: '${wish.position}'}).addTo(map);`,
+			...Object.entries(names).slice(0, 2).map(([name, near]) => `new CalmSpot('${name}', {near: [${near.join(', ')}], reach: 110}).addTo(map);`)
+		].join('\n');
+		window.map = map;
+	}
+
+	for (const button of buttons) { button.addEventListener('click', () => show(button.dataset.show)); }
+	document.querySelector('#popup').addEventListener('click', () => {
+		const words = title.getElement().getBoundingClientRect();
+		const view = map.getContainer().getBoundingClientRect();
+		const foot = map.unproject([words.x - view.x + words.width / 2, words.y - view.y + words.height]);
+		new maplibregl.Popup({focusAfterOpen: false}).setLngLat(foot).setText('The words make way.').addTo(map);
+	});
+	document.querySelector('#version').textContent = `MapLibre GL JS ${maplibregl.getVersion()}`;
+	show('globe');
+</script>
+</body>
+</html>

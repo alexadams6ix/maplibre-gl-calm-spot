@@ -1,0 +1,40 @@
+{
+  "name": "maplibre-gl-calm-spot",
+  "version": "1.0.0",
+  "description": "Words on a MapLibre map that find a calm place by themselves, in the colour that can be read there.",
+  "keywords": ["maplibre", "maplibre-gl", "plugin", "map", "label", "title", "contrast", "accessibility", "wcag"],
+  "homepage": "https://alexadams6ix.github.io/maplibre-gl-calm-spot/demo/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alexadams6ix/maplibre-gl-calm-spot.git"
+  },
+  "bugs": "https://github.com/alexadams6ix/maplibre-gl-calm-spot/issues",
+  "author": "imagera.ai Team (https://imagera.ai/)",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/CalmSpot.d.ts",
+      "default": "./src/CalmSpot.js"
+    }
+  },
+  "types": "./src/CalmSpot.d.ts",
+  "files": ["src"],
+  "sideEffects": false,
+  "peerDependencies": {
+    "maplibre-gl": "^5.0.0 || ^6.0.0"
+  },
+  "scripts": {
+    "lint": "eslint",
+    "test": "node --test test/*.test.js",
+    "test:types": "tsc -p test/types/tsconfig.json"
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0",
+    "eslint-config-mourner": "^5.0.2",
+    "maplibre-gl": "^6.23.1",
+    "maplibre-gl-v5": "npm:maplibre-gl@^5.24.2",
+    "playwright": "^1.66.0",
+    "typescript": "^7.0.2"
+  }
+}
