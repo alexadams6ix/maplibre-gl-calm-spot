@@ -103,8 +103,8 @@ moves, the plugin uses a tenth of the time at most. At rest it does nothing, and
 
 ## Tests
 
-`npm test` runs the maths on random pictures and real maps in Chromium, Firefox and WebKit, each with MapLibre 5 and 6. The contrast of the
-words is measured in a photo of the screen, also in the middle of a drag.
+`npm test` runs the maths on random pictures, and real maps with MapLibre 5 and 6 in Chromium. `BROWSERS=firefox,webkit npm test` takes
+other browsers, and GitHub runs all three. The contrast of the words is measured in a photo of the screen, also in the middle of a drag.
 
 ## Who makes this
 

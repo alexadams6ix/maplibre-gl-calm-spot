@@ -34,11 +34,11 @@
 		spot.addEventListener('place', ({detail}) => { window.places.push(detail); alive(); });
 		return spot.addTo(window.map);
 	};
-	/** Resolves once all tiles are there and nothing has been drawn for a while. */
+	/** Resolves once the map is there with all its tiles, and nothing has been drawn for a while. */
 	window.rest = async () => {
 		alive();
 		const start = last;
-		while (performance.now() - last < 700 || !window.map.areTilesLoaded()) {
+		while (performance.now() - last < 700 || !window.map.loaded()) {
 			if (last - start > 20000) { throw new Error('The map does not come to rest'); }
 			await new Promise((resolve) => { setTimeout(resolve, 50); });
 		}
