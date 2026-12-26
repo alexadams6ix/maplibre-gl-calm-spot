@@ -1,6 +1,6 @@
 {
   "name": "maplibre-gl-calm-spot",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Words on a MapLibre map that find a calm place by themselves, in the colour that can be read there.",
   "keywords": ["maplibre", "maplibre-gl", "plugin", "map", "label", "title", "contrast", "accessibility", "wcag"],
   "homepage": "https://alexadams6ix.github.io/maplibre-gl-calm-spot/demo/",

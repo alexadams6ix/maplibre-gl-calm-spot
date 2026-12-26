@@ -146,15 +146,19 @@ export class CalmSpot extends EventTarget {
 	/** What the ground is like where the words are. They are no longer inside when the map has become smaller, or has moved on with a name. */
 	_here({ground, step, wish, others}) {
 		const {_place: {x, y, ink}, _box: {offsetWidth, offsetHeight}} = this;
-		const col = Math.round(x / step);
-		const row = Math.round(y / step);
-		const here = ground.look({...wish, taken: null}, col, row, ink);
+		// A name can stand between the squares. They have moved then, and not the ground under it, so the better block counts.
+		const around = place => [...new Set([Math.floor(place / step + 0.01), Math.ceil(place / step - 0.01)])];
+		const blocks = around(x).flatMap(col => around(y).map((row) => {
+			const block = ground.look({...wish, taken: null}, col, row, ink);
+			return {...block, inside: block.col === col && block.row === row};
+		}));
+		const here = blocks.reduce((a, b) => ((b.inside - a.inside || b.score - a.score) > 0 ? b : a));
 		// Measured in pixels. In squares, two names side by side would seem to touch as soon as the map moves them by half a square.
 		const shared = (from, size, left, width) => Math.max(0, Math.min(from + size, left + width) - Math.max(from, left));
 		const pixels = others.map(([left, top, width, height]) => shared(x, offsetWidth, left, width) * shared(y, offsetHeight, top, height));
 		const covers = pixels.reduce((sum, part) => sum + part, 0) / (offsetWidth * offsetHeight);
 		if (covers > 0.02) { here.score -= 1 + 4 * covers; }
-		return {...here, covers, inside: here.col === col && here.row === row};
+		return {...here, covers};
 	}
 
 	/** The ground as it is now, and what the words want from it. Null when there is nothing to show. */

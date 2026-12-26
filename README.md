@@ -26,14 +26,14 @@ There is nothing to set up: MapLibre allows the pixels of its canvas to be read,
 ### Install
 
 ```
-npm install github:alexadams6ix/maplibre-gl-calm-spot#1.0.0
+npm install github:alexadams6ix/maplibre-gl-calm-spot#1.0.1
 ```
 
 In a page without a bundler, also in one that loads MapLibre 5 with a `<script>` tag:
 
 ```html
 <script type="module">
-    import {CalmSpot} from 'https://cdn.jsdelivr.net/gh/alexadams6ix/maplibre-gl-calm-spot@1.0.0/src/CalmSpot.js';
+    import {CalmSpot} from 'https://cdn.jsdelivr.net/gh/alexadams6ix/maplibre-gl-calm-spot@1.0.1/src/CalmSpot.js';
 
     new CalmSpot('The blue planet').addTo(map);
 </script>
