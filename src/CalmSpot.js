@@ -49,9 +49,10 @@ export class CalmSpot extends EventTarget {
 	/** Called by the map, as for every control. */
 	onAdd(map) {
 		if (!this._box) { this._build(); }
-		// Above the markers, below popups and controls.
-		map.getCanvasContainer().after(this._frame);
 		this._view = View.of(map);
+		// Above the markers, below popups and controls, and in the order in which they came.
+		const last = [...this._view.spots].at(-1);
+		(last?._frame ?? map.getCanvasContainer()).after(this._frame);
 		this._view.add(this);
 		// The map wants an element for one of its corners. This one takes no room there.
 		this._stub = document.createElement('div');
@@ -131,14 +132,23 @@ export class CalmSpot extends EventTarget {
 	_look(walk) {
 		const view = this._see(walk);
 		if (!view) { return; }
-		const {ground, step, wish} = view;
-		const here = this._place && ground.look(wish, Math.round(this._place.x / step), Math.round(this._place.y / step), this._place.ink);
-		if (here && !walk && !(this.options.near && here.covers > 0.1)) {
+		const {ground, wish} = view;
+		const here = this._place && this._here(view);
+		if (here && !walk && (this.options.near ? here.covers < 0.1 : here.inside)) {
 			this._paint(view, here);
 			return;
 		}
 		const best = ground.best(wish);
-		if (here && walk && !this._place.hasty && here.score + PATIENCE >= best.score) { this._paint(view, here); } else { this._stand(view, best, !walk); }
+		const good = here?.inside && walk && !this._place.hasty && here.score + PATIENCE >= best.score;
+		if (good) { this._paint(view, here); } else { this._stand(view, best, !walk); }
+	}
+
+	/** What the ground is like where the words are. They are no longer inside when the map has become smaller, or has moved on with a name. */
+	_here({ground, step, wish}) {
+		const col = Math.round(this._place.x / step);
+		const row = Math.round(this._place.y / step);
+		const here = ground.look(wish, col, row, this._place.ink);
+		return {...here, inside: here.col === col && here.row === row};
 	}
 
 	/** The ground as it is now, and what the words want from it. Null when there is nothing to show. */

@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {ENOUGH, Ground, lightOf} from '../src/ground.js';
-import {unknownPicture} from '../src/MapPicture.js';
 
 const WHITE = lightOf([255, 255, 255]);
 const BLACK = lightOf([17, 17, 17]);
@@ -111,8 +110,8 @@ test('a sheet makes the words readable, and is no stronger than it must be', () 
 	assert.ok(needed > 100, `only ${needed} places needed a sheet`);
 });
 
-test('a sheet for a ground nobody has seen is good on black and on white', () => {
-	const ground = new Ground(unknownPicture(8, 8), 2);
+test('a sheet for black beside white is good on black and on white', () => {
+	const ground = new Ground(paint(16, 16, (x, y) => ((x + y) % 2 ? [0, 0, 0] : [255, 255, 255])), 2);
 	const place = ground.best(wish());
 	const strength = ground.sheet(place, INKS);
 	const shade = place.ink === 1 ? 0 : 255;
@@ -120,6 +119,18 @@ test('a sheet for a ground nobody has seen is good on black and on white', () =>
 		const under = Math.round((value * (255 - strength) + shade * strength) / 255);
 		assert.ok(flat([under, under, under]).look(wish({inks: [INKS[place.ink]]}), 0, 0).contrast >= ENOUGH);
 	}
+});
+
+test('the edge stays free on every side, also where the last square is cut off', () => {
+	const ground = new Ground(paint(50, 40, () => [20, 60, 120]), 6);
+	for (const near of [[0, 0], [9, 7], [9, 0], [0, 7], [4, 3]]) {
+		const asked = wish({cols: 3, rows: 2, edge: 1, near});
+		for (const {col, row} of [ground.best(asked), ground.look(asked, ...near), ground.look(asked, -5, 40)]) {
+			assert.ok(col >= 1 && row >= 1 && (col + 3) * 6 <= 44 && (row + 2) * 6 <= 34, `${col}, ${row}`);
+		}
+	}
+	// No room for an edge, and none for the block.
+	for (const more of [{cols: 8, edge: 3}, {cols: 30, rows: 30}]) { assert.equal(ground.best(wish(more)).col, 0); }
 });
 
 test('words keep away from what stands there, stay within reach, and names keep to their ground', () => {

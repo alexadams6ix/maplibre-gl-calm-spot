@@ -37,6 +37,15 @@ function strongest(inks, darkest, lightest) {
 }
 
 /**
+ * The first and the last square at which a block may start, with the edge kept free as far as there is room for that. Squares
+ * that the end of the picture cuts off do not count.
+ */
+function range(squares, block, edge) {
+	const last = Math.max(0, Math.floor(squares) - block - edge);
+	return [Math.min(edge, last), last];
+}
+
+/**
  * A picture as a grid of squares. Of each square it knows how light it is, how far its pixels stray from that, and how much
  * the colour changes from one pixel to the next.
  */
@@ -118,11 +127,11 @@ export class Ground {
 		const darkest = this.#extremes(this.low, cols, rows, Math.min);
 		const lightest = this.#extremes(this.high, cols, rows, Math.max);
 		const taken = wish.taken && this.#sums(wish.taken);
-		const lastCol = Math.max(0, this.cols - cols - wish.edge);
-		const lastRow = Math.max(0, this.rows - rows - wish.edge);
+		const [firstCol, lastCol] = range(this.picture.width / this.side, cols, wish.edge);
+		const [firstRow, lastRow] = range(this.picture.height / this.side, rows, wish.edge);
 		let best = null;
-		for (let row = Math.min(wish.edge, lastRow); row <= lastRow; row++) {
-			for (let col = Math.min(wish.edge, lastCol); col <= lastCol; col++) {
+		for (let row = firstRow; row <= lastRow; row++) {
+			for (let col = firstCol; col <= lastCol; col++) {
 				const at = row * this.cols + col;
 				const place = this.#judge(wish, taken, col, row, cols, rows, darkest[at], lightest[at], -1);
 				if (!best || place.score > best.score) { best = place; }
@@ -140,12 +149,17 @@ export class Ground {
 		return this.channels.map(sums => this.#within(sums, left, top, cols, rows) / (cols * rows));
 	}
 
-	/** What the block would look like in one given place. Keeps to the ink asked for as long as it can be read there. */
+	/**
+	 * What the block would look like in one given place, or in the nearest one inside the picture. Keeps to the ink asked for
+	 * as long as it can be read there.
+	 */
 	look(wish, col, row, keepInk = -1) {
 		const cols = Math.min(wish.cols, this.cols);
 		const rows = Math.min(wish.rows, this.rows);
-		const left = Math.max(0, Math.min(col, this.cols - cols));
-		const top = Math.max(0, Math.min(row, this.rows - rows));
+		const [firstCol, lastCol] = range(this.picture.width / this.side, cols, wish.edge);
+		const [firstRow, lastRow] = range(this.picture.height / this.side, rows, wish.edge);
+		const left = Math.max(firstCol, Math.min(col, lastCol));
+		const top = Math.max(firstRow, Math.min(row, lastRow));
 		let darkest = 1;
 		let lightest = 0;
 		for (let y = top; y < top + rows; y++) {

@@ -7,6 +7,12 @@ import {crc32, deflateSync} from 'node:zlib';
 import * as playwright from 'playwright';
 
 const ROOT = new URL('../', import.meta.url);
+
+// MapLibre needs WebGL, and the machines that run these tests have no graphics card. Firefox does without one only in a real window.
+const LAUNCH = {
+	chromium: {args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']},
+	firefox: {headless: !process.env.CI, firefoxUserPrefs: {'webgl.force-enabled': true}}
+};
 const TYPES = {html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', png: 'image/png'};
 
 function png(size, colorAt) {
@@ -109,7 +115,7 @@ for (const name of (process.env.BROWSERS ?? 'chromium').split(',')) { describe(n
 
 function inBrowser(name) {
 	let browser;
-	before(async () => { browser = await playwright[name].launch(); });
+	before(async () => { browser = await playwright[name].launch(LAUNCH[name]); });
 	after(() => browser.close());
 
 	/** Every test gets a page of its own, and fails when the page reports an error. */
@@ -197,7 +203,8 @@ function inBrowser(name) {
 			// On the other side of the date line.
 			await page.evaluate(() => { window.names = ['First name', 'Second name', 'Third name'].map(name => window.words(name, {near: [-179, 0], reach: 200})); });
 			await rest(page);
-			const home = () => page.evaluate(() => window.map.project([181, 0]));
+			// The centre of the map is given from -180 to 180. Its other side is the same place, one world away.
+		const home = () => page.evaluate(() => window.map.project([window.map.getCenter().lng > 0 ? 181 : -179, 0]));
 			const boxes = () => Promise.all([0, 1, 2].map(i => boxOf(page, i)));
 			const before = await boxes();
 			const from = await home();
@@ -304,7 +311,7 @@ function inBrowser(name) {
 			});
 			await rest(page);
 			const box = await boxOf(page);
-			assert.ok(box.x >= 0 && box.x + box.width <= 320, JSON.stringify(box));
+			assert.ok(box.x >= 11 && box.x + box.width <= 309, JSON.stringify(box));
 			await page.addStyleTag({content: '.mine { max-width: 150px; padding: 0 }'});
 			assert.ok((await boxOf(page)).width <= 150, 'the style of the page has no effect');
 			assert.equal(await page.locator('.mine').evaluate(element => getComputedStyle(element).paddingLeft), '0px');
