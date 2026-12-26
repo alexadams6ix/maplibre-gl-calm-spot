@@ -130,9 +130,9 @@ export class View {
 		this._grounds = new Map();
 		for (const spot of this.spots) { spot._look(walk); }
 		this._photo = this._grounds = null;
-		// Never more than a tenth of the time.
+		// Never more than a tenth of the time. But on a slow machine nobody should have to wait long for readable words.
 		const now = performance.now();
-		this._next = now + Math.max(PAUSE, 10 * (now - start));
+		this._next = now + Math.min(PATIENCE / 2, Math.max(PAUSE, 10 * (now - start)));
 	}
 
 	/** Works only while a frame is being drawn. Right after it WebGL throws its picture away. */

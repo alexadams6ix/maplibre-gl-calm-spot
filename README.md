@@ -92,7 +92,8 @@ changes from pixel to pixel. All words on a map share the picture.
    second. People who asked their system for less motion see them jump.
 
 One look at a map of 1080 × 533 pixels takes 4 to 10 milliseconds on a laptop from 2023, on a screen with two pixels to a point. While the map
-moves, the plugin uses a tenth of the time at most. At rest it does nothing, and it asks for no frames.
+moves, the plugin uses a tenth of the time at most, and only a machine that needs more than 50 milliseconds for a look spends more. At rest
+it does nothing, and it asks for no frames.
 
 ## What it cannot see
 

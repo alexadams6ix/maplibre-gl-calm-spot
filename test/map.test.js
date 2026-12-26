@@ -164,6 +164,26 @@ function inBrowser(name) {
 			assert.ok(await contrastOnScreen(page) > 10);
 		});
 
+		on(version, 'after a slow first look, the words do not wait long for the next one', async (page) => {
+			await page.evaluate(() => {
+				const read = CanvasRenderingContext2D.prototype.getImageData;
+				let slow = true;
+				CanvasRenderingContext2D.prototype.getImageData = function (...area) {
+					// MapLibre reads a tiny picture of its own before.
+					if (slow && area[2] > 100) {
+						slow = false;
+						const start = performance.now();
+						while (performance.now() - start < 200) { /* a slow machine */ }
+					}
+					return read.apply(this, area);
+				};
+			});
+			await start(page, 'chess');
+			await page.evaluate(() => window.words('A title', {position: 'center'}));
+			await rest(page);
+			assert.equal((await last(page)).ink, '#fff');
+		});
+
 		on(version, 'where there is no calm place, a sheet helps', async (page) => {
 			await start(page, 'streets');
 			await page.evaluate(() => {
