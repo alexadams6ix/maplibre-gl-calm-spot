@@ -144,11 +144,17 @@ export class CalmSpot extends EventTarget {
 	}
 
 	/** What the ground is like where the words are. They are no longer inside when the map has become smaller, or has moved on with a name. */
-	_here({ground, step, wish}) {
-		const col = Math.round(this._place.x / step);
-		const row = Math.round(this._place.y / step);
-		const here = ground.look(wish, col, row, this._place.ink);
-		return {...here, inside: here.col === col && here.row === row};
+	_here({ground, step, wish, others}) {
+		const {_place: {x, y, ink}, _box: {offsetWidth, offsetHeight}} = this;
+		const col = Math.round(x / step);
+		const row = Math.round(y / step);
+		const here = ground.look({...wish, taken: null}, col, row, ink);
+		// Measured in pixels. In squares, two names side by side would seem to touch as soon as the map moves them by half a square.
+		const shared = (from, size, left, width) => Math.max(0, Math.min(from + size, left + width) - Math.max(from, left));
+		const covers = others.reduce((sum, [left, top, width, height]) =>
+			sum + shared(x, offsetWidth, left, width) * shared(y, offsetHeight, top, height), 0) / (offsetWidth * offsetHeight);
+		if (covers > 0.02) { here.score -= 1 + 4 * covers; }
+		return {...here, covers, inside: here.col === col && here.row === row};
 	}
 
 	/** The ground as it is now, and what the words want from it. Null when there is nothing to show. */
@@ -167,12 +173,13 @@ export class CalmSpot extends EventTarget {
 		// The words can be as wide as the squares between the edges, and no wider.
 		this._frame.style.width = `${Math.floor(Math.max(0, Math.floor(width / step) - 2 * edge) * step)}px`;
 		const square = [home.x / step, home.y / step];
-		return {ground, step, home, wish: {
+		const others = this._others(walk);
+		return {ground, step, home, others, wish: {
 			cols: Math.ceil(box.offsetWidth / step),
 			rows: Math.ceil(box.offsetHeight / step),
 			edge,
 			inks: this._lights,
-			taken: this._taken(ground, step, walk),
+			taken: squaresOf(others, ground, step),
 			near: square,
 			pull,
 			reach: reach / step,
@@ -181,28 +188,22 @@ export class CalmSpot extends EventTarget {
 		}};
 	}
 
-	/** The squares of everything the words should not cover. */
-	_taken({cols, rows}, step, walk) {
-		const taken = new Uint8Array(cols * rows);
-		const take = (x, y, width, height) => {
-			const left = Math.min(cols, Math.max(0, Math.floor(x / step)));
-			const right = Math.max(left, Math.min(cols, Math.ceil((x + width) / step)));
-			const bottom = Math.min(rows, Math.ceil((y + height) / step));
-			for (let row = Math.max(0, Math.floor(y / step)); row < bottom; row++) { taken.fill(1, row * cols + left, row * cols + right); }
-		};
+	/** Everything the words should not cover, as [x, y, width, height] in the view. */
+	_others(walk) {
 		const {map, spots} = this._view;
 		const canvas = map.getCanvas();
 		const view = canvas.getBoundingClientRect();
 		const zoom = view.width / canvas.clientWidth;
-		for (const element of this.options.avoid ? map.getContainer().querySelectorAll(this.options.avoid) : []) {
-			const box = element.getBoundingClientRect();
-			take((box.left - view.left) / zoom, (box.top - view.top) / zoom, box.width / zoom, box.height / zoom);
-		}
+		const elements = this.options.avoid ? [...map.getContainer().querySelectorAll(this.options.avoid)] : [];
+		const boxes = elements.map((element) => {
+			const {left, top, width, height} = element.getBoundingClientRect();
+			return [left - view.left, top - view.top, width, height].map(value => value / zoom);
+		});
 		// Others of its kind count where they are going, not where they are on the way. Those in a hasty place look for a new one now.
 		for (const {_place: place, _box: box} of spots) {
-			if (place && place !== this._place && !(walk && place.hasty)) { take(place.x, place.y, box.offsetWidth, box.offsetHeight); }
+			if (place && place !== this._place && !(walk && place.hasty)) { boxes.push([place.x, place.y, box.offsetWidth, box.offsetHeight]); }
 		}
-		return taken;
+		return boxes;
 	}
 
 	/** A name that has found its place during a move stands wherever there was room. It may leave from there without a good reason. */
@@ -253,6 +254,18 @@ function facing(map, lng, lat) {
 	const other = map.project([lng, lat + inward]);
 	const [ax, ay, bx, by] = [east.x - here.x, east.y - here.y, other.x - here.x, other.y - here.y];
 	return -2 * Math.sign(inward) * (ax * by - ay * bx) / (ax * ax + ay * ay + bx * bx + by * by);
+}
+
+/** 1 for every square that one of the boxes touches. */
+function squaresOf(boxes, {cols, rows}, step) {
+	const taken = new Uint8Array(cols * rows);
+	for (const [x, y, width, height] of boxes) {
+		const left = Math.min(cols, Math.max(0, Math.floor(x / step)));
+		const right = Math.max(left, Math.min(cols, Math.ceil((x + width) / step)));
+		const bottom = Math.min(rows, Math.ceil((y + height) / step));
+		for (let row = Math.max(0, Math.floor(y / step)); row < bottom; row++) { taken.fill(1, row * cols + left, row * cols + right); }
+	}
+	return taken;
 }
 
 function readColor(color) {
