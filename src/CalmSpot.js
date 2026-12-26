@@ -151,8 +151,8 @@ export class CalmSpot extends EventTarget {
 		const here = ground.look({...wish, taken: null}, col, row, ink);
 		// Measured in pixels. In squares, two names side by side would seem to touch as soon as the map moves them by half a square.
 		const shared = (from, size, left, width) => Math.max(0, Math.min(from + size, left + width) - Math.max(from, left));
-		const covers = others.reduce((sum, [left, top, width, height]) =>
-			sum + shared(x, offsetWidth, left, width) * shared(y, offsetHeight, top, height), 0) / (offsetWidth * offsetHeight);
+		const pixels = others.map(([left, top, width, height]) => shared(x, offsetWidth, left, width) * shared(y, offsetHeight, top, height));
+		const covers = pixels.reduce((sum, part) => sum + part, 0) / (offsetWidth * offsetHeight);
 		if (covers > 0.02) { here.score -= 1 + 4 * covers; }
 		return {...here, covers, inside: here.col === col && here.row === row};
 	}

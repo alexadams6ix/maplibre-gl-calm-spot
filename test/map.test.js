@@ -201,7 +201,10 @@ function inBrowser(name) {
 		on(version, 'names go with the map, keep out of each other\'s way and are gone when their place is', async (page) => {
 			await start(page, 'chess', {center: [179, 0]});
 			// On the other side of the date line.
-			await page.evaluate(() => { window.names = ['First name', 'Second name', 'Third name'].map(name => window.words(name, {near: [-179, 0], reach: 200})); });
+			await page.evaluate(() => {
+				['First name', 'Second name', 'Third name'].forEach(name => window.words(name, {near: [-179, 0], reach: 200}));
+				new window.maplibregl.Marker().setLngLat([-179, 0]).addTo(window.map);
+			});
 			await rest(page);
 			// The centre of the map is given from -180 to 180. Its other side is the same place, one world away.
 			const home = () => page.evaluate(() => window.map.project([window.map.getCenter().lng > 0 ? 181 : -179, 0]));
@@ -213,13 +216,17 @@ function inBrowser(name) {
 
 			await page.mouse.move(700, 450);
 			await page.mouse.down();
-			await page.mouse.move(600, 400, {steps: 5});
-			await rest(page);
-			const to = await home();
-			assert.ok(Math.abs(to.x - from.x + 100) < 3, 'the map was not dragged');
-			(await boxes()).forEach((box, i) => {
-				assert.ok(Math.abs(box.x - before[i].x - (to.x - from.x)) < 1.5 && Math.abs(box.y - before[i].y - (to.y - from.y)) < 1.5, 'a name did not go with the map');
-			});
+			// Small steps too: names that stand side by side should not think that they run into each other.
+			for (const [x, y] of [[693, 446], [702, 455], [689, 441], [675, 437], [650, 420], [600, 400]]) {
+				await page.mouse.move(x, y, {steps: 3});
+				await rest(page);
+				const to = await home();
+				assert.ok(Math.abs(to.x - from.x - (x - 700)) < 3, 'the map was not dragged');
+				(await boxes()).forEach((box, i) => {
+					const [left, top] = [box.x - before[i].x - (to.x - from.x), box.y - before[i].y - (to.y - from.y)];
+					assert.ok(Math.abs(left) < 1.5 && Math.abs(top) < 1.5, `name ${i + 1} did not go with the map to ${x}, ${y}, but ${left}, ${top} from there`);
+				});
+			}
 			await page.mouse.up();
 			await page.evaluate(() => window.map.jumpTo({center: [90, 0]}));
 			await rest(page);
