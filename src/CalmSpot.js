@@ -159,15 +159,13 @@ export class CalmSpot extends EventTarget {
 			x: position.includes('left') ? 0 : position.includes('right') ? width : width / 2,
 			y: position.includes('top') ? 0 : position.includes('bottom') ? height : height / 2
 		};
-		if (!home) {
-			this._hide();
-			return null;
-		}
+		if (!home) { this._hide(); }
+		if (!home || !box.offsetWidth) { return null; }
+
 		const {ground, step} = view.ground(parseFloat(getComputedStyle(box).fontSize));
 		const edge = Math.ceil(margin / step);
 		// The words can be as wide as the squares between the edges, and no wider.
 		this._frame.style.width = `${Math.floor(Math.max(0, Math.floor(width / step) - 2 * edge) * step)}px`;
-		if (!box.offsetWidth) { return null; }
 		const square = [home.x / step, home.y / step];
 		return {ground, step, home, wish: {
 			cols: Math.ceil(box.offsetWidth / step),
