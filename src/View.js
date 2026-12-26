@@ -26,11 +26,15 @@ export class View {
 		this._events = {
 			render: () => this._drawn(),
 			idle: () => this._rests(),
-			move: () => this.spots.forEach(spot => spot._follow()),
+			move: () => {
+				this._own = false;
+				this.spots.forEach(spot => spot._follow());
+			},
 			moveend: () => {
 				this._walked = performance.now();
 				this.soon(PATIENCE);
-			}
+			},
+			sourcedata: ({tile}) => { if (tile) { this._own = false; } }
 		};
 		// MapLibre does not tell the map about new markers and popups.
 		this._watcher = new MutationObserver(() => this.soon());
@@ -55,19 +59,26 @@ export class View {
 		for (const [name, act] of Object.entries(this._events)) { this.map.off(name, act); }
 		this._watcher.disconnect();
 		clearTimeout(this._timer);
+		clearTimeout(this._late);
 	}
 
 	/** All words look around in the next frame. */
 	ask() {
 		clearTimeout(this._timer);
-		this._asked = this._settles = true;
-		this.map.triggerRepaint();
+		this._asked = true;
+		this._again();
 	}
 
 	/** The same, but not at once. */
 	soon(wait = PAUSE) {
 		clearTimeout(this._timer);
 		this._timer = setTimeout(() => this.ask(), wait);
+	}
+
+	/** Has the map drawn once more. Nobody may ask for more because of the frames that follow, or it would never end. */
+	_again() {
+		this._own = true;
+		this.map.triggerRepaint();
 	}
 
 	/** The squares of the map for letters of this size. */
@@ -81,9 +92,15 @@ export class View {
 
 	_drawn() {
 		this._looked = false;
+		clearTimeout(this._late);
 		const now = performance.now();
 		const walk = !this.map.isMoving() && (this._asked || now - this._walked > PATIENCE);
-		if (walk || now >= this._next) { this._look(walk); }
+		if (walk || now >= this._next) {
+			this._look(walk);
+		} else if (!this._own) {
+			// This can be the last frame for a while: somebody holds the map still, or the tiles take their time.
+			this._late = setTimeout(() => this._again(), this._next - now);
+		}
 	}
 
 	/** The map has come to rest and all tiles are there. MapLibre says so in the last frame, whose picture can still be read. */
@@ -91,13 +108,12 @@ export class View {
 		const wait = this._next - performance.now();
 		if (this._looked) {
 			// Seen already, in this very frame.
-		} else if (wait > 0 && !this._settles) {
+		} else if (wait > 0 && !this._own) {
 			this.soon(wait);
 		} else {
 			this._look(true);
 		}
-		// Asking makes the map draw, and come to rest once more. That time nobody may ask again, or it would never end.
-		this._settles = false;
+		this._own = false;
 	}
 
 	_look(walk) {

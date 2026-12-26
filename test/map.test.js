@@ -204,7 +204,7 @@ function inBrowser(name) {
 			await page.evaluate(() => { window.names = ['First name', 'Second name', 'Third name'].map(name => window.words(name, {near: [-179, 0], reach: 200})); });
 			await rest(page);
 			// The centre of the map is given from -180 to 180. Its other side is the same place, one world away.
-		const home = () => page.evaluate(() => window.map.project([window.map.getCenter().lng > 0 ? 181 : -179, 0]));
+			const home = () => page.evaluate(() => window.map.project([window.map.getCenter().lng > 0 ? 181 : -179, 0]));
 			const boxes = () => Promise.all([0, 1, 2].map(i => boxOf(page, i)));
 			const before = await boxes();
 			const from = await home();
